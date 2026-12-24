@@ -1,48 +1,53 @@
-# Portfolio project instructions
+# AGENTS.md
 
-Keep this portfolio deployable as a static GitHub Pages site. Follow the parent workspace AGENTS.md. Use local media-generation tooling during development; do not expose provider credentials or require provider APIs in the public website.
+Alex Shvachko's portfolio: a static site served by GitHub Pages at alexshvachko.com (`CNAME`, `.nojekyll`). Pushing `main` is the deploy.
 
-## Higgsfield API — checked September 30, 2026
+`CLAUDE.md` carries the same instructions. Change both together.
 
-- Local `.env` contains `HF_API_KEY`, the complete copied credential. It is ignored by Git. Never print it, commit it, copy it into browser assets, or include it in request manifests. `.env.example` has an empty placeholder.
-- Official references: [quick start](https://open.higgsfield.ai/quick-start), [documentation index](https://docs.higgsfield.ai/docs/llms.txt), [model catalog](https://open.higgsfield.ai/explore), [Python SDK](https://github.com/higgsfield-ai/higgsfield-client).
-- REST base URL: `https://api.higgsfield.ai`. Send `Authorization: Key <complete credential>` and `Content-Type: application/json` from local tooling only. Keep the key intact; do not add another Key prefix to its stored value.
-- Before generation, read the selected model's API reference and schema. Verify reference roles, supported duration/resolution and operation path. Do not silently replace Seedance 2.0 Mini with a different model.
-- Submit JSON to the documented model path. Save the returned request ID and status/cancel URLs. Poll the status URL with backoff, then download the completed media. Handle failed, nsfw and canceled terminal states. Do not blindly repeat a generation POST after an uncertain timeout.
-- Upload local reference files using the documented signed-upload flow. Authenticate the upload-URL request only; PUT bytes with the returned storage headers, without the API key. Use the public reference URL after upload succeeds; never log signed URLs.
-- Saving credentials does not verify account access or authorize an extra paid generation. For this setup request, no generation was submitted.
+## Commands
 
-### Local PowerShell credential loading
+There is no `package.json`, build step, linter, test suite or CI. HTML, CSS and JS are hand-written and served from the repo root.
 
-Run from the repository root. This reads only the named setting and does not print it:
+- **Preview:** `Preview Website.cmd`, or `node tools/preview-server.mjs [port]` (default `4174`). Don't use `file://`: the page needs an import map, an ES module and HTTP Range requests for the videos. `Preview Website.cmd` leaves a hidden `node` server running and reuses it next time.
+- **Verify a change:** load the page and watch the console. Check light and dark (`data-theme` on `<html>`), a narrow phone width, and `prefers-reduced-motion: reduce`.
+- **Dust particle count:** `?dust=N` overrides it.
 
-```powershell
-$credentialLine = Get-Content -LiteralPath .env | Where-Object { $_ -match '^HF_API_KEY=' } | Select-Object -First 1
-$env:HF_API_KEY = $credentialLine.Substring('HF_API_KEY='.Length)
-$requestHeaders = @{ Authorization = "Key $env:HF_API_KEY" }
-# For an existing job only; replace with its recorded status_url:
-# Invoke-RestMethod -Uri $statusUrl -Headers $requestHeaders
-```
+## Architecture
 
-For the official Python SDK, its documented credential environment is `HF_KEY` (complete key:secret). Set it from `HF_API_KEY` in the local process if using that SDK. Environment files are not loaded automatically by PowerShell or by the static site.
+**Two generations share the repo.** The current site is `index.html` with `assets/hairline/`, `assets/motion/` and `assets/particles/`. `projects/`, `services/` and `coming-soon/` are the earlier site, using `assets/css/styles.css`, `assets/js/` and CDN scripts. `index.html` doesn't link to them.
 
-Before committing, run `git check-ignore .env` and verify `.env` is absent from `git ls-files`. Commit only the instructions, ignore rules and empty example.
+**Script order is the dependency graph.** `index.html` loads classic `defer` scripts that talk through `window` globals:
 
-## Shared portfolio development guidance
+1. `hairline/kernel.js` defines `window.HL`, the vendored [hairline](https://github.com/lucasmarkes/hairline) package. Don't edit it.
+2. `forest.js` and `cosmos.js` define the factories `HLForest` and `HLCosmos`.
+3. `world.js` owns the fixed `.world` SVG, camera and animation loop, and publishes `window.World`. `particles/dust.js` and `motion/connectors.js` need it, so they load after it.
+4. The rest work on the page's DOM. `figures-mount.js` is the only `type="module"` script.
 
-AGENTS.md and CLAUDE.md share the same instructions. Work in this repository for
-Git and preview commands. Keep the current portfolio implementation as the base;
-older unique pages, assets, design skills and graph reports have been preserved.
-Use the current README and preview scripts for the current site's architecture
-and commands. Do not apply the old monochrome style or old file layout over the
-current motion design merely because a preserved legacy document describes it.
+**One world, four stages:** Home, Journey, Projects, Contact, on one page over one line-drawn world. Scroll steers a single camera. Read it from `window.World` and don't add a second one. Theme tokens are in `assets/motion/portfolio.css`; each stage has its own CSS file in `assets/motion/`.
 
-Custom design skills imported from the earlier portfolio remain under .claude/
-and .agents/. Check their relevance and current compatibility before design work.
-The older Git history is retained at
-refs/archive/consolidation-2026-10-10/website-redesign. Its original working tree,
-including uncommitted files, is preserved under
-E:\Backups\ProjectConsolidation-2026-10-10\WebsiteRedesign.
-Existing graphify reports describe the older site; verify them against current
-code before treating them as current architecture. Use a knowledge graph only
-when the current task needs it.
+**Theme:** an inline script in `<head>` reads `localStorage.theme` and defaults to light whatever the OS says. `hairline/chrome.js` owns the switch.
+
+**Content lives in `index.html`.**
+
+- The five `.journey-card`s drive the trail markers in `world.js` and the skill groups in `motion/journey.js`, matched by index. `world.js` lays out the wide trail only when there are exactly five, so changing the count means changing all three.
+- A project is a `.project-tile` with `data-category` and `data-order`. The same tiles feed the folder archive (`hairline/archive.js`, on the `projects:render` event from `motion/projects.js`) and the grid. `data-category` must match a `data-filter` button exactly.
+- A tile's gallery is in `motion/project-media.js`, keyed by `data-order` as a string. `data-preview` plays a live iframe in the archive.
+
+**Self-contained pieces:** `assets/butterfly-experience/` is a compiled bundle with no source here, so replace it whole. Each folder in `assets/motion-ads/` is a standalone film with its own entry page.
+
+**Secrets:** `.env` is ignored and `.env.example` holds the empty `HF_API_KEY` placeholder. This repo is published as a website, so no key belongs in any committed file or browser asset.
+
+## Design
+
+`DESIGN.md` is the source of truth for the current look. The rules that most affect code:
+
+- Every effect has a `prefers-reduced-motion` path, and every loop sleeps when off screen or at rest.
+- Redraw only what changed, and never write a per-frame value to `<html>`.
+- Restyling keeps the four stages, their order and their content.
+- Line drawings get no fills, gradients, glows or coloured shadows. Words go in labels outside them. Blue (`accent`) marks only the live point.
+
+`DESIGN.md` mentions a sound switch that `chrome.js` doesn't implement. Trust the code where they disagree.
+
+## Local skills
+
+`.claude/skills/` is gitignored, so these exist only on machines where they were installed: `design-taste-frontend`, `ui-ux-pro-max`, `antialgorithm`, `scrolltide-ai-studio`. `DESIGN.md` wins over a skill's style advice unless the task is to change the design.
