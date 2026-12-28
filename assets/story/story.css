@@ -160,7 +160,7 @@ main { position: relative; }
   .path-opening, .desk { justify-content: flex-end; padding-bottom: 12svh; }
   .stop-copy { width: auto; justify-content: flex-end; padding-bottom: 2rem; gap: .7rem; }
   .stop h3 { font-size: clamp(2.1rem, 10.4vw, 4.6rem); }
-  .wall { row-gap: 3.2rem; }
+  .wall { row-gap: 3.2rem; column-gap: .75rem; }
   .work { grid-column: 1 / -1; grid-template-columns: 1fr; gap: .45rem; }
   .work-ads { grid-column: 3 / -1; margin-right: calc(var(--space) * -1); }
   .work-ads video { border-start-end-radius: 0; border-end-end-radius: 0; }

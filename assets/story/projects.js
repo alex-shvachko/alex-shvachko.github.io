@@ -71,7 +71,7 @@ function open(id, from) {
     b.addEventListener('click', () => { [...list.children].forEach(x => x.setAttribute('aria-pressed', x === b)); show(item, `${title.textContent}, ${i + 1} of ${items.length}`); });
     return b;
   }));
-  peek.classList.remove('on'); viewer.showModal(); document.documentElement.style.overflow = 'hidden'; viewer.querySelector('.viewer-side').scrollTop = 0;
+  peek.classList.remove('on'); viewer.showModal(); viewer.querySelector('.viewer-close').focus(); document.documentElement.style.overflow = 'hidden'; viewer.querySelector('.viewer-side').scrollTop = 0;
   show(items[0], title.textContent); sync();
 }
 document.querySelectorAll('main [data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open, b)));
