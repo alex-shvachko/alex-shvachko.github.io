@@ -9,29 +9,26 @@ Alex Shvachko's portfolio: a static site served by GitHub Pages at alexshvachko.
 There is no `package.json`, build step, linter, test suite or CI. HTML, CSS and JS are hand-written and served from the repo root.
 
 - **Preview:** `Preview Website.cmd`, or `node tools/preview-server.mjs [port]` (default `4174`). Don't use `file://`: the page needs an import map, an ES module and HTTP Range requests for the videos. `Preview Website.cmd` leaves a hidden `node` server running and reuses it next time.
-- **Verify a change:** load the page and watch the console. Check light and dark (`data-theme` on `<html>`), a narrow phone width, and `prefers-reduced-motion: reduce`.
-- **Dust particle count:** `?dust=N` overrides it.
+- **Verify a change:** load the page and watch the console. Check desktop, a narrow phone width, and `prefers-reduced-motion: reduce`, and scroll the whole page in each.
 
 ## Architecture
 
-**Two generations share the repo.** The current site is `index.html` with `assets/hairline/`, `assets/motion/` and `assets/particles/`. `projects/`, `services/` and `coming-soon/` are the earlier site, using `assets/css/styles.css`, `assets/js/` and CDN scripts. `index.html` doesn't link to them.
+**Three generations share the repo.** The current site is `index.html` with `assets/story/`. It reuses `assets/motion/project-media.js` and `assets/motion/model-viewer.js`. The rest of `assets/motion/`, `assets/hairline/` and `assets/particles/` is the previous line-drawn site. `projects/`, `services/` and `coming-soon/` are older still. `index.html` links to none of those.
 
-**Script order is the dependency graph.** `index.html` loads classic `defer` scripts that talk through `window` globals:
+**One avatar, four parts:** Home, Path, Projects, Contact, on one page. A fixed canvas holds Alex's 3D avatar and scroll moves one camera around it.
 
-1. `hairline/kernel.js` defines `window.HL`, the vendored [hairline](https://github.com/lucasmarkes/hairline) package. Don't edit it.
-2. `forest.js` and `cosmos.js` define the factories `HLForest` and `HLCosmos`.
-3. `world.js` owns the fixed `.world` SVG, camera and animation loop, and publishes `window.World`. `particles/dust.js` and `motion/connectors.js` need it, so they load after it.
-4. The rest work on the page's DOM. `figures-mount.js` is the only `type="module"` script.
-
-**One world, four stages:** Home, Journey, Projects, Contact, on one page over one line-drawn world. Scroll steers a single camera. Read it from `window.World` and don't add a second one. Theme tokens are in `assets/motion/portfolio.css`; each stage has its own CSS file in `assets/motion/`.
-
-**Theme:** an inline script in `<head>` reads `localStorage.theme` and defaults to light whatever the OS says. `hairline/chrome.js` owns the switch.
+- `story.js` reads the scroll. Each `[data-shot]` element names a camera shot in `WIDE` (desktop) and `TALL` (phone) and the shots blend between them. It also sets the ground tint, lands the patches and picks the animation. The loop sleeps while the projects cover the avatar.
+- `avatar.js` loads `alex-avatar.glb` (needs `MeshoptDecoder`), lights it, and exposes `wanted` (the camera target), `play`, `face` and `aimAt`.
+- `rig.js` is minified code lifted from `AlexAvatar.html`: hair and cloth springs, gaze and facial expressions. Don't edit it by hand.
+- `patches.js` draws the patches and bends them onto the face. A patch's place is a `SEATS` entry measured on this model, so a new avatar model needs new seats.
+- `projects.js` runs the filters, row previews, wall videos and the project viewer.
 
 **Content lives in `index.html`.**
 
-- The five `.journey-card`s drive the trail markers in `world.js` and the skill groups in `motion/journey.js`, matched by index. `world.js` lays out the wide trail only when there are exactly five, so changing the count means changing all three.
-- A project is a `.project-tile` with `data-category` and `data-order`. The same tiles feed the folder archive (`hairline/archive.js`, on the `projects:render` event from `motion/projects.js`) and the grid. `data-category` must match a `data-filter` button exactly.
-- A tile's gallery is in `motion/project-media.js`, keyed by `data-order` as a string. `data-preview` plays a live iframe in the archive.
+- A place on the path is an `article.stop`. Its `id` must match a key in `DRAW` and `PATCHES` (`patches.js`), and in `WIDE`, `TALL` and `TINT` (`story.js`). The stops and the first entries of `PATCHES` are matched by order.
+- A project is an `li` in `.rows`. `data-open` is its key in `project-media.js`, and the wall buttons open the same key. Filters are built from `data-category`.
+
+**Avatar source:** `AlexAvatar.zip` (Blender file, textures, demo page) is ignored by git because it is over GitHub's file limit.
 
 **Self-contained pieces:** `assets/butterfly-experience/` is a compiled bundle with no source here, so replace it whole. Each folder in `assets/motion-ads/` is a standalone film with its own entry page.
 
@@ -41,12 +38,9 @@ There is no `package.json`, build step, linter, test suite or CI. HTML, CSS and 
 
 `DESIGN.md` is the source of truth for the current look. The rules that most affect code:
 
-- Every effect has a `prefers-reduced-motion` path, and every loop sleeps when off screen or at rest.
-- Redraw only what changed, and never write a per-frame value to `<html>`.
-- Restyling keeps the four stages, their order and their content.
-- Line drawings get no fills, gradients, glows or coloured shadows. Words go in labels outside them. Blue (`accent`) marks only the live point.
-
-`DESIGN.md` mentions a sound switch that `chrome.js` doesn't implement. Trust the code where they disagree.
+- Every effect has a `prefers-reduced-motion` path, and every loop sleeps when off screen.
+- Words never sit on the face. On phones they go below it, and they fade before they scroll over it.
+- The page keeps its four parts and their order.
 
 ## Local skills
 

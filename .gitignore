@@ -3,3 +3,7 @@
 !.env.example
 
 .claude/
+
+# Avatar source files (110 MB) and design tool output
+AlexAvatar.zip
+.taste-skill/
